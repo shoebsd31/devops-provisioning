@@ -1,0 +1,19 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ProvisioningCopilot.Domain/ProvisioningCopilot.Domain.csproj" />
+    <Project Path="src/ProvisioningCopilot.Application/ProvisioningCopilot.Application.csproj" />
+    <Project Path="src/ProvisioningCopilot.Infrastructure/ProvisioningCopilot.Infrastructure.csproj" />
+    <Project Path="src/ProvisioningCopilot.McpServer/ProvisioningCopilot.McpServer.csproj" />
+    <Project Path="src/ProvisioningCopilot.ExpiryFunction/ProvisioningCopilot.ExpiryFunction.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ProvisioningCopilot.Domain.Tests/ProvisioningCopilot.Domain.Tests.csproj" />
+    <Project Path="tests/ProvisioningCopilot.Application.Tests/ProvisioningCopilot.Application.Tests.csproj" />
+  </Folder>
+  <Folder Name="/docs/">
+    <File Path="docs/PRD.md" />
+  </Folder>
+  <Folder Name="/infra/">
+    <File Path="infra/pipelines/provision-resources.yml" />
+  </Folder>
+</Solution>

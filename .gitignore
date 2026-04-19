@@ -1,0 +1,32 @@
+bin/
+obj/
+*.user
+*.suo
+.vs/
+.vscode/
+.idea/
+*.log
+logs/
+local.settings.json
+
+# Build artifacts
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+[Bb]uild/
+[Tt]est[Rr]esult*/
+[Bb]uild[Ll]og.*
+*.VisualState.xml
+
+# NuGet
+*.nupkg
+packages/
+.nuget/
+
+# Bicep
+*.generated.json
+main.json
+
+# Azure Functions
+node_modules/

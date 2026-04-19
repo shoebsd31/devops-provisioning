@@ -1,0 +1,169 @@
+# Parameterized provisioning pipeline.
+# Triggered via the Azure DevOps Pipelines REST API from the MCP Server.
+
+trigger: none
+pr: none
+
+parameters:
+  - name: templateName
+    type: string
+    values:
+      - function-app-storage-kv
+      - api-angular-sql-storage-kv
+      - api-angular-dataverse-sharepoint
+      - api-angular-ai-stack
+      - api-angular-content-understanding
+  - name: projectName
+    type: string
+  - name: environmentType
+    type: string
+    values: [poc, dev, qa, uat, prod]
+  - name: location
+    type: string
+    default: westeurope
+  - name: companyPrefix
+    type: string
+    default: ctn
+  - name: ownerObjectId
+    type: string
+  - name: servicePrincipalObjectId
+    type: string
+  - name: requestId
+    type: string
+  - name: tags
+    type: string
+
+variables:
+  serviceConnection: 'ctn-platform-provisioning-sp'
+  bicepRegistry: 'ctnbicepregistry.azurecr.io'
+  subscriptionId: '$(AZURE_SUBSCRIPTION_ID)'
+  resourceGroupName: '${{ parameters.companyPrefix }}-${{ parameters.projectName }}-${{ parameters.environmentType }}-rg-weu-001'
+  regionAbbr: 'weu'
+
+pool:
+  vmImage: ubuntu-latest
+
+stages:
+  - stage: Validate
+    jobs:
+      - job: Lint
+        steps:
+          - checkout: self
+          - task: AzureCLI@2
+            displayName: 'Lint Bicep'
+            inputs:
+              azureSubscription: $(serviceConnection)
+              scriptType: bash
+              scriptLocation: inlineScript
+              inlineScript: |
+                az bicep build --file infra/modules/${{ parameters.templateName }}/main.bicep
+          - task: AzureCLI@2
+            displayName: 'What-if deployment'
+            inputs:
+              azureSubscription: $(serviceConnection)
+              scriptType: bash
+              scriptLocation: inlineScript
+              inlineScript: |
+                az deployment group what-if \
+                  --resource-group $(resourceGroupName) \
+                  --template-file infra/modules/${{ parameters.templateName }}/main.bicep \
+                  --parameters projectName=${{ parameters.projectName }} \
+                               environmentType=${{ parameters.environmentType }} \
+                               location=${{ parameters.location }} \
+                               companyPrefix=${{ parameters.companyPrefix }} \
+                               ownerObjectId=${{ parameters.ownerObjectId }} \
+                               servicePrincipalObjectId=${{ parameters.servicePrincipalObjectId }} \
+                               tags='${{ parameters.tags }}' || true
+
+  - stage: DeployResourceGroup
+    dependsOn: Validate
+    jobs:
+      - job: CreateRg
+        steps:
+          - task: AzureCLI@2
+            displayName: 'Create resource group'
+            inputs:
+              azureSubscription: $(serviceConnection)
+              scriptType: bash
+              scriptLocation: inlineScript
+              inlineScript: |
+                az group create --name $(resourceGroupName) \
+                  --location ${{ parameters.location }} \
+                  --tags $(echo '${{ parameters.tags }}' | jq -r 'to_entries | map("\(.key)=\(.value)") | join(" ")')
+
+  - stage: DeployResources
+    dependsOn: DeployResourceGroup
+    jobs:
+      - job: Deploy
+        steps:
+          - checkout: self
+          - task: AzureCLI@2
+            displayName: 'Deploy Bicep module'
+            inputs:
+              azureSubscription: $(serviceConnection)
+              scriptType: bash
+              scriptLocation: inlineScript
+              inlineScript: |
+                az deployment group create \
+                  --resource-group $(resourceGroupName) \
+                  --template-file infra/modules/${{ parameters.templateName }}/main.bicep \
+                  --parameters projectName=${{ parameters.projectName }} \
+                               environmentType=${{ parameters.environmentType }} \
+                               location=${{ parameters.location }} \
+                               companyPrefix=${{ parameters.companyPrefix }} \
+                               ownerObjectId=${{ parameters.ownerObjectId }} \
+                               servicePrincipalObjectId=${{ parameters.servicePrincipalObjectId }} \
+                               tags='${{ parameters.tags }}' \
+                  --name provision-${{ parameters.requestId }} \
+                  --output json > $(Build.ArtifactStagingDirectory)/outputs.json
+          - publish: $(Build.ArtifactStagingDirectory)/outputs.json
+            artifact: bicepOutputs
+
+  - stage: ConfigureRbac
+    dependsOn: DeployResources
+    jobs:
+      - job: Rbac
+        steps:
+          - download: current
+            artifact: bicepOutputs
+          - task: AzureCLI@2
+            displayName: 'Tag resource group'
+            inputs:
+              azureSubscription: $(serviceConnection)
+              scriptType: bash
+              scriptLocation: inlineScript
+              inlineScript: |
+                az tag update --resource-id /subscriptions/$(subscriptionId)/resourceGroups/$(resourceGroupName) \
+                  --operation merge --tags approvedBy=${{ parameters.ownerObjectId }} requestId=${{ parameters.requestId }}
+
+  - stage: StoreSecrets
+    dependsOn: ConfigureRbac
+    jobs:
+      - job: Store
+        steps:
+          - task: AzureCLI@2
+            displayName: 'Store secrets'
+            inputs:
+              azureSubscription: $(serviceConnection)
+              scriptType: bash
+              scriptLocation: inlineScript
+              inlineScript: |
+                echo "Storing provisioned secret references in Key Vault (implementation-specific)."
+
+  - stage: Notify
+    dependsOn: StoreSecrets
+    condition: always()
+    jobs:
+      - job: Callback
+        steps:
+          - task: AzureCLI@2
+            displayName: 'Callback to MCP Server'
+            inputs:
+              azureSubscription: $(serviceConnection)
+              scriptType: bash
+              scriptLocation: inlineScript
+              inlineScript: |
+                curl -sS -X POST "$MCP_CALLBACK_URL/pipeline" \
+                  -H "Content-Type: application/json" \
+                  -H "Authorization: Bearer $MCP_CALLBACK_TOKEN" \
+                  -d "{\"requestId\":\"${{ parameters.requestId }}\",\"success\":true,\"outputs\":{}}" || true

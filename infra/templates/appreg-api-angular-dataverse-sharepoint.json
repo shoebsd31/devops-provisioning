@@ -1,0 +1,20 @@
+{
+  "displayNamePattern": "{company}-{project}-{env}-appreg-api",
+  "signInAudience": "AzureADMyOrg",
+  "requiredResourceAccess": [
+    {
+      "resourceAppId": "00000003-0000-0000-c000-000000000000",
+      "resourceAccess": [
+        { "id": "883ea226-0bf2-4a8f-9f9d-92c9162a727d", "type": "Role" },
+        { "id": "e1fe6dd8-ba31-4d61-89e7-88639da4683d", "type": "Scope" }
+      ]
+    },
+    {
+      "resourceAppId": "00000007-0000-0000-c000-000000000000",
+      "resourceAccess": [
+        { "id": "78ce3f0f-a1ce-49c2-8cde-64b5c0896db4", "type": "Scope" }
+      ]
+    }
+  ],
+  "notes": "Sites.Selected requires admin consent AND a subsequent /sites/{siteId}/permissions grant. The pipeline must perform the site-scoped grant as a post-provisioning step."
+}
