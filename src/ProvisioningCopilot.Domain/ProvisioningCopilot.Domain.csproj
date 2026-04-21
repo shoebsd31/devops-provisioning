@@ -7,6 +7,6 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="CSharpFunctionalExtensions" Version="8.*" />
+    <PackageReference Include="CSharpFunctionalExtensions" Version="3.*" />
   </ItemGroup>
 </Project>

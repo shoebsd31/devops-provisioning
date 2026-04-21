@@ -38,7 +38,7 @@ public sealed class EntraIdService : IEntraIdService
             requestId = request.Id.ToString()
         });
 
-        var app = new Application
+        var app = new Microsoft.Graph.Models.Application
         {
             DisplayName = displayName,
             Notes = notes,

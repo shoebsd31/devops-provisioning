@@ -35,11 +35,57 @@ docs/PRD.md                           # Product requirements document
 
 ## Getting started
 
-1. Update `src/ProvisioningCopilot.McpServer/appsettings.json` with your tenant,
-   AI Foundry endpoint, Azure DevOps org/pipeline, and Key Vault URIs.
-2. `dotnet build AzureProvisioningCopilot.slnx`
-3. `dotnet test`
-4. Publish Bicep modules: `az bicep publish --file infra/modules/function-app-storage-kv/main.bicep --target br:ctnbicepregistry.azurecr.io/bicep/modules/function-app-storage-kv:1.0.0`
+### Prerequisites
+
+- .NET 10 SDK
+- Azure CLI (for publishing Bicep modules)
+
+### Build & test
+
+From the repo root:
+
+```
+dotnet restore AzureProvisioningCopilot.slnx
+dotnet build AzureProvisioningCopilot.slnx
+dotnet test
+```
+
+Package sources are pinned in the repo-root `nuget.config` to `nuget.org` only.
+
+### Run the MCP server
+
+```
+dotnet run --project src/ProvisioningCopilot.McpServer
+```
+
+Before first run, update `src/ProvisioningCopilot.McpServer/appsettings.json` with
+your tenant, AI Foundry endpoint, Azure DevOps org/pipeline, and Key Vault URIs.
+
+### Run the expiry function (local)
+
+```
+dotnet run --project src/ProvisioningCopilot.ExpiryFunction
+```
+
+### Publish Bicep modules
+
+```
+az bicep publish --file infra/modules/function-app-storage-kv/main.bicep \
+  --target br:ctnbicepregistry.azurecr.io/bicep/modules/function-app-storage-kv:1.0.0
+```
+
+### Troubleshooting
+
+**`error : Failed to read NuGet.Config ... Access to the path 'C:\Program Files (x86)\NuGet\Config\...' is denied.`**
+
+The local `Users` group is missing read access on the machine-wide NuGet config
+directory. Use the repo-local config explicitly (must be repeated every build —
+`Directory.Build.props` is ignored by the Azure Functions Worker SDK's generated
+sub-project):
+
+```
+dotnet build --configfile nuget.config
+```
 
 ## Conventions
 
